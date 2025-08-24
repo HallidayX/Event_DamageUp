@@ -1,0 +1,46 @@
+using { /Fortnite.com/Devices }
+using { /Verse.org/Simulation }
+using { /Fortnite.com/Characters }
+ 
+EventMode_Damage := class(creative_device):
+ 
+    # 各プレイヤーのRegister状態管理
+    var PlayerRegistered : [player]logic = map{}
+ 
+    @editable
+    DefaultTrigger : trigger_device = trigger_device{}
+    @editable
+    DamagePowerup : damage_amplifier_powerup_device = damage_amplifier_powerup_device{}
+    @editable 
+    DamageEventSwitch : switch_device = switch_device{}
+
+    <## mapからキーを削除する関数
+    RemoveFromMap(Map:[player]logic, KeyToRemove:player):[player]logic=
+        var NewMap:[player]logic = map{}
+        for(P -> V : Map, P <> KeyToRemove):
+            if (set NewMap[P] = V) {}
+        return NewMap
+ 
+    ProcessPlayerConditionsLoop()<suspends>:void =
+        loop:
+            if(DamageEventSwitch.GetCurrentState[]):
+                Players := GetPlayspace().GetPlayers()
+                for (Player : Players):
+                    # 未登録プレイヤーにのみパワーアップ付与
+                    if(not PlayerRegistered[Player]):
+                        DamagePowerup.Pickup(Player)
+                        Print("Regist")
+                        if(set PlayerRegistered[Player] = true) {}
+            Sleep(0.1)
+ 
+    TurnedOff_Damage(Agent:agent):void=
+        Players := GetPlayspace().GetPlayers()
+        for (Player : Players):
+            if(PlayerRegistered[Player]):  # 登録されたプレイヤーのみ
+                DefaultTrigger.Trigger(Player)
+                # mapからキーを削除して状態リセット
+                set PlayerRegistered = RemoveFromMap(PlayerRegistered, Player)
+ 
+    OnBegin<override>()<suspends>:void =
+        DamageEventSwitch.TurnedOffEvent.Subscribe(TurnedOff_Damage)
+        spawn{ProcessPlayerConditionsLoop()}#>
